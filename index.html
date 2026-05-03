@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURA AI — Kecerdasan Buatan Generasi Baru</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060608;
+    --surface: #0d0d12;
+    --surface2: #13131a;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6aff;
+    --accent2: #ff6ac1;
+    --accent3: #6af0ff;
+    --text: #f0f0f5;
+    --muted: #888899;
+    --glow: rgba(124,106,255,0.3);
+    --user-bubble: #1a1a2e;
+    --ai-bubble: #0d0d12;
+    --radius: 18px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  /* ── MESH GRADIENT BG ── */
+  .mesh {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 0%, rgba(124,106,255,0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 40% at 80% 100%, rgba(106,240,255,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 90% 20%, rgba(255,106,193,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    height: 100vh;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    background: rgba(6,6,8,0.6);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+
+  .logo-orb {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+    animation: spin 8s linear infinite;
+    flex-shrink: 0;
+    box-shadow: 0 0 20px var(--glow);
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .logo-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .logo-tag {
+    font-size: 11px; font-weight: 500;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: -4px;
+  }
+
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn-clear {
+    padding: 8px 16px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    color: var(--muted);
+    font-size: 12px; font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-clear:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 8px #4ade80;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* ── CHAT AREA ── */
+  .chat-area {
+    flex: 1; overflow-y: auto;
+    padding: 32px 24px 16px;
+    display: flex; flex-direction: column; gap: 24px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  /* ── WELCOME ── */
+  .welcome {
+    text-align: center;
+    padding: 60px 20px 40px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .welcome-orb {
+    width: 80px; height: 80px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+    animation: spin 6s linear infinite;
+    box-shadow: 0 0 40px var(--glow), 0 0 80px rgba(124,106,255,0.1);
+  }
+
+  .welcome h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #ffffff 30%, var(--accent) 70%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .welcome p {
+    color: var(--muted); font-size: 15px; line-height: 1.6;
+    max-width: 420px; margin: 0 auto 32px;
+  }
+
+  .suggestions {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; max-width: 500px; margin: 0 auto;
+  }
+
+  .suggestion-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.25s;
+    font-size: 13px; color: var(--muted);
+    line-height: 1.4;
+  }
+  .suggestion-card span { display: block; font-size: 18px; margin-bottom: 6px; }
+  .suggestion-card strong { display: block; color: var(--text); font-weight: 500; margin-bottom: 3px; font-size: 13px; }
+  .suggestion-card:hover {
+    border-color: rgba(124,106,255,0.4);
+    background: rgba(124,106,255,0.06);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  /* ── MESSAGES ── */
+  .message { display: flex; gap: 14px; animation: fadeUp 0.4s ease both; }
+  .message.user { flex-direction: row-reverse; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700;
+  }
+
+  .avatar.ai {
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+    animation: spin 8s linear infinite;
+    box-shadow: 0 0 12px var(--glow);
+  }
+  .avatar.ai::after { content: '✦'; font-size: 14px; color: white; animation: spin-rev 8s linear infinite; }
+  @keyframes spin-rev { to { transform: rotate(-360deg); } }
+
+  .avatar.user {
+    background: linear-gradient(135deg, #2d2d45, #3d3d5c);
+    border: 1px solid var(--border);
+    font-family: 'Syne', sans-serif;
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .bubble {
+    max-width: 72%;
+    padding: 14px 18px;
+    border-radius: 20px;
+    font-size: 14.5px;
+    line-height: 1.7;
+    position: relative;
+  }
+
+  .message.ai .bubble {
+    background: var(--ai-bubble);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+  }
+
+  .message.user .bubble {
+    background: linear-gradient(135deg, rgba(124,106,255,0.25), rgba(124,106,255,0.12));
+    border: 1px solid rgba(124,106,255,0.3);
+    border-top-right-radius: 4px;
+    color: var(--text);
+  }
+
+  .bubble p { margin-bottom: 10px; }
+  .bubble p:last-child { margin-bottom: 0; }
+
+  .bubble code {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 12.5px;
+    color: var(--accent3);
+  }
+
+  .bubble pre {
+    background: #0a0a10;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 12px 0;
+    overflow-x: auto;
+    position: relative;
+  }
+  .bubble pre code {
+    background: none; border: none; padding: 0;
+    font-size: 12px; line-height: 1.6; color: #c9d1d9;
+    display: block;
+  }
+
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px; color: var(--muted);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+
+  /* ── TYPING INDICATOR ── */
+  .typing { display: flex; gap: 5px; align-items: center; padding: 4px 0; }
+  .typing-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; background: var(--accent2); }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; background: var(--accent3); }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+
+  /* ── INPUT AREA ── */
+  .input-wrap {
+    padding: 16px 24px 24px;
+    flex-shrink: 0;
+  }
+
+  .input-box {
+    display: flex; align-items: flex-end; gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 12px 12px 12px 18px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .input-box:focus-within {
+    border-color: rgba(124,106,255,0.5);
+    box-shadow: 0 0 0 3px rgba(124,106,255,0.08), 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  textarea {
+    flex: 1; resize: none;
+    background: none; border: none; outline: none;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14.5px;
+    line-height: 1.6;
+    max-height: 180px;
+    min-height: 24px;
+    overflow-y: auto;
+    padding: 2px 0;
+  }
+  textarea::placeholder { color: var(--muted); }
+  textarea::-webkit-scrollbar { width: 3px; }
+  textarea::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+  .send-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(124,106,255,0.4);
+  }
+  .send-btn:hover { transform: scale(1.08); box-shadow: 0 6px 20px rgba(124,106,255,0.6); }
+  .send-btn:active { transform: scale(0.95); }
+  .send-btn svg { width: 16px; height: 16px; fill: white; }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .input-footer {
+    text-align: center;
+    font-size: 11px; color: rgba(136,136,153,0.5);
+    margin-top: 10px;
+    letter-spacing: 0.3px;
+  }
+  .input-footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── API KEY MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(6,6,8,0.92);
+    backdrop-filter: blur(16px);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 40px;
+    max-width: 420px; width: 90%;
+    animation: slideUp 0.4s ease;
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+  .modal-orb {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+    margin: 0 auto 24px;
+    animation: spin 5s linear infinite;
+    box-shadow: 0 0 30px var(--glow);
+  }
+
+  .modal h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px; font-weight: 800;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #fff, var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .modal p {
+    text-align: center; color: var(--muted);
+    font-size: 13.5px; line-height: 1.6; margin-bottom: 28px;
+  }
+
+  .modal p a { color: var(--accent3); text-decoration: none; }
+  .modal p a:hover { text-decoration: underline; }
+
+  .input-group { margin-bottom: 16px; }
+  .input-group label {
+    display: block; font-size: 12px; font-weight: 500;
+    color: var(--muted); letter-spacing: 0.5px;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .input-group input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    letter-spacing: 1px;
+  }
+  .input-group input:focus {
+    border-color: rgba(124,106,255,0.5);
+    box-shadow: 0 0 0 3px rgba(124,106,255,0.1);
+  }
+  .input-group input::placeholder { color: rgba(136,136,153,0.4); letter-spacing: 0; }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 14px;
+    color: white; font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: all 0.25s;
+    box-shadow: 0 4px 20px rgba(124,106,255,0.4);
+    letter-spacing: 0.3px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(124,106,255,0.5); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .modal-hint {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(106,240,255,0.05);
+    border: 1px solid rgba(106,240,255,0.15);
+    border-radius: 10px;
+    font-size: 12px; color: var(--accent3);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* ── ERROR TOAST ── */
+  .toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+    background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4);
+    color: #fca5a5; padding: 10px 20px; border-radius: 100px;
+    font-size: 13px; z-index: 99; animation: fadeUp 0.3s ease;
+    backdrop-filter: blur(12px);
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 16px; }
+    .chat-area { padding: 20px 16px 12px; }
+    .input-wrap { padding: 10px 16px 20px; }
+    .suggestions { grid-template-columns: 1fr; }
+    .bubble { max-width: 88%; font-size: 14px; }
+    .modal { padding: 28px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mesh"></div>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay" id="apiModal">
+  <div class="modal">
+    <div class="modal-orb"></div>
+    <h2>Selamat Datang di AURA AI</h2>
+    <p>Masukkan API Key Anthropic kamu untuk mulai menggunakan AI paling canggih.<br>
+    Dapatkan API Key di <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></p>
+    <div class="input-group">
+      <label>API Key Anthropic</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+    </div>
+    <button class="btn-primary" onclick="saveApiKey()">Mulai Sekarang →</button>
+    <div class="modal-hint">🔒 API Key disimpan hanya di browser kamu (localStorage) dan tidak pernah dikirim ke server kami.</div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-orb"></div>
+      <div>
+        <div class="logo-name">AURA AI</div>
+        <div class="logo-tag">Next-Gen Intelligence</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="status-dot" title="Online"></div>
+      <button class="btn-clear" onclick="clearChat()">Bersihkan</button>
+      <button class="btn-clear" onclick="changeApiKey()">API Key</button>
+    </div>
+  </header>
+
+  <!-- CHAT AREA -->
+  <div class="chat-area" id="chatArea">
+    <div class="welcome" id="welcomeScreen">
+      <div class="welcome-orb"></div>
+      <h1>Apa yang bisa aku bantu?</h1>
+      <p>AI paling cerdas siap membantu kamu coding, menulis, menganalisis, dan masih banyak lagi.</p>
+      <div class="suggestions">
+        <div class="suggestion-card" onclick="useSuggestion('Buatkan aku website landing page modern dengan HTML CSS dan JS')">
+          <span>💻</span>
+          <strong>Buat Website</strong>
+          Landing page modern dengan HTML & CSS
+        </div>
+        <div class="suggestion-card" onclick="useSuggestion('Jelaskan konsep machine learning dengan bahasa yang mudah dipahami')">
+          <span>🧠</span>
+          <strong>Belajar AI/ML</strong>
+          Konsep machine learning yang mudah dipahami
+        </div>
+        <div class="suggestion-card" onclick="useSuggestion('Bantu aku debug kode Python ini dan jelaskan errornya')">
+          <span>🐛</span>
+          <strong>Debug Kode</strong>
+          Temukan dan perbaiki bug dalam kode
+        </div>
+        <div class="suggestion-card" onclick="useSuggestion('Buatkan aku API REST sederhana menggunakan Node.js dan Express')">
+          <span>⚡</span>
+          <strong>Buat API</strong>
+          REST API dengan Node.js & Express
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT AREA -->
+  <div class="input-wrap">
+    <div class="input-box">
+      <textarea
+        id="userInput"
+        placeholder="Ketik pesan kamu di sini..."
+        rows="1"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Kirim">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <div class="input-footer">
+      AURA AI bisa membuat kesalahan. Selalu verifikasi informasi penting. · <a href="#" onclick="changeApiKey()">Ganti API Key</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  let messages = [];
+  let isLoading = false;
+  const SYSTEM_PROMPT = `Kamu adalah AURA AI, asisten kecerdasan buatan paling canggih dan cerdas. Kamu berbicara dalam Bahasa Indonesia yang natural, ramah, dan profesional. Kamu sangat ahli dalam pemrograman, matematika, sains, kreativitas, dan analisis. Kamu selalu memberikan jawaban yang detail, akurat, dan bermanfaat. Saat memberikan kode program, selalu gunakan format markdown yang proper dengan blok kode. Gunakan emoji secukupnya untuk membuat percakapan lebih hidup. Kamu adalah AI terbaik dan paling pintar yang pernah ada.`;
+
+  // Init
+  window.onload = () => {
+    const key = localStorage.getItem('aura_api_key');
+    if (key) document.getElementById('apiModal').style.display = 'none';
+  };
+
+  function saveApiKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (!key.startsWith('sk-')) return showToast('API Key tidak valid. Harus dimulai dengan sk-');
+    localStorage.setItem('aura_api_key', key);
+    document.getElementById('apiModal').style.display = 'none';
+  }
+
+  function changeApiKey() {
+    document.getElementById('apiKeyInput').value = localStorage.getItem('aura_api_key') || '';
+    document.getElementById('apiModal').style.display = 'flex';
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+
+  function useSuggestion(text) {
+    document.getElementById('userInput').value = text;
+    autoResize(document.getElementById('userInput'));
+    sendMessage();
+  }
+
+  function clearChat() {
+    messages = [];
+    const ca = document.getElementById('chatArea');
+    ca.innerHTML = '';
+    // Re-add welcome
+    const w = document.createElement('div');
+    w.className = 'welcome'; w.id = 'welcomeScreen';
+    w.innerHTML = `<div class="welcome-orb"></div>
+      <h1>Apa yang bisa aku bantu?</h1>
+      <p>AI paling cerdas siap membantu kamu coding, menulis, menganalisis, dan masih banyak lagi.</p>
+      <div class="suggestions">
+        <div class="suggestion-card" onclick="useSuggestion('Buatkan aku website landing page modern dengan HTML CSS dan JS')"><span>💻</span><strong>Buat Website</strong>Landing page modern</div>
+        <div class="suggestion-card" onclick="useSuggestion('Jelaskan konsep machine learning dengan bahasa yang mudah dipahami')"><span>🧠</span><strong>Belajar AI/ML</strong>Konsep yang mudah dipahami</div>
+        <div class="suggestion-card" onclick="useSuggestion('Bantu aku debug kode Python ini dan jelaskan errornya')"><span>🐛</span><strong>Debug Kode</strong>Temukan dan perbaiki bug</div>
+        <div class="suggestion-card" onclick="useSuggestion('Buatkan aku API REST sederhana menggunakan Node.js dan Express')"><span>⚡</span><strong>Buat API</strong>REST API dengan Node.js</div>
+      </div>`;
+    ca.appendChild(w);
+  }
+
+  function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  function addMessage(role, content) {
+    const welcome = document.getElementById('welcomeScreen');
+    if (welcome) welcome.remove();
+
+    const ca = document.getElementById('chatArea');
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${role}`;
+    if (role === 'user') avatar.textContent = 'U';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = formatMessage(content);
+
+    // Add copy buttons to code blocks
+    bubble.querySelectorAll('pre').forEach(pre => {
+      const btn = document.createElement('button');
+      btn.className = 'copy-btn'; btn.textContent = 'Salin';
+      btn.onclick = () => {
+        navigator.clipboard.writeText(pre.querySelector('code')?.textContent || pre.textContent);
+        btn.textContent = '✓ Disalin'; setTimeout(() => btn.textContent = 'Salin', 2000);
+      };
+      pre.appendChild(btn);
+    });
+
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    ca.appendChild(div);
+    ca.scrollTop = ca.scrollHeight;
+    return bubble;
+  }
+
+  function formatMessage(text) {
+    // Code blocks
+    text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+      `<pre><code class="lang-${lang}">${escapeHtml(code.trim())}</code></pre>`);
+    // Inline code
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // Bold
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    // Italic
+    text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    // Headers
+    text = text.replace(/^### (.+)$/gm, '<h4 style="margin:16px 0 8px;font-family:Syne,sans-serif;font-size:15px;color:#f0f0f5;">$1</h4>');
+    text = text.replace(/^## (.+)$/gm, '<h3 style="margin:18px 0 10px;font-family:Syne,sans-serif;font-size:17px;color:#f0f0f5;">$1</h3>');
+    text = text.replace(/^# (.+)$/gm, '<h2 style="margin:20px 0 12px;font-family:Syne,sans-serif;font-size:20px;color:#f0f0f5;">$1</h2>');
+    // Lists
+    text = text.replace(/^- (.+)$/gm, '<li style="margin:4px 0;padding-left:4px;">$1</li>');
+    text = text.replace(/(<li[^>]*>.*<\/li>\n?)+/g, m => `<ul style="padding-left:20px;margin:8px 0;">${m}</ul>`);
+    // Paragraphs
+    text = text.split('\n\n').map(p =>
+      p.startsWith('<') ? p : `<p>${p.replace(/\n/g, '<br>')}</p>`
+    ).join('');
+    return text;
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function addTyping() {
+    const ca = document.getElementById('chatArea');
+    const div = document.createElement('div');
+    div.className = 'message ai'; div.id = 'typingMsg';
+    const avatar = document.createElement('div'); avatar.className = 'avatar ai';
+    const bubble = document.createElement('div'); bubble.className = 'bubble';
+    bubble.innerHTML = '<div class="typing"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
+    div.appendChild(avatar); div.appendChild(bubble);
+    ca.appendChild(div); ca.scrollTop = ca.scrollHeight;
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('typingMsg');
+    if (t) t.remove();
+  }
+
+  async function sendMessage() {
+    if (isLoading) return;
+    const apiKey = localStorage.getItem('aura_api_key');
+    if (!apiKey) { changeApiKey(); return; }
+
+    const input = document.getElementById('userInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = ''; input.style.height = 'auto';
+    messages.push({ role: 'user', content: text });
+    addMessage('user', text);
+
+    isLoading = true;
+    document.getElementById('sendBtn').disabled = true;
+    addTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 2048,
+          system: SYSTEM_PROMPT,
+          messages: messages
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const reply = data.content?.[0]?.text || 'Maaf, tidak ada respons.';
+      removeTyping();
+      messages.push({ role: 'assistant', content: reply });
+      addMessage('ai', reply);
+
+    } catch (err) {
+      removeTyping();
+      const msg = err.message.includes('401') ? 'API Key tidak valid. Silakan ganti API Key.' :
+                  err.message.includes('429') ? 'Terlalu banyak permintaan. Coba lagi dalam beberapa detik.' :
+                  `Error: ${err.message}`;
+      showToast(msg);
+      messages.pop(); // Remove failed user message
+    } finally {
+      isLoading = false;
+      document.getElementById('sendBtn').disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
